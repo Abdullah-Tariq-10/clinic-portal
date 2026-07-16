@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B4B43">
+<title>Staff Dashboard — Clinic Queue</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <span class="eyebrow">Community Clinic</span>
+    <h1>Staff Dashboard</h1>
+  </div>
+  <span class="live-dot is-connecting" id="live-indicator">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="live-indicator-text">Connecting…</span>
+  </span>
+</header>
+
+<main>
+
+  <!-- Clinic-wide open/closed — the one toggle that overrides everything -->
+  <div class="admin-card">
+    <div class="admin-card-head">
+      <h2 style="font-size:15px;">Clinic status</h2>
+    </div>
+    <div class="status-toggle-group" id="clinic-toggle-group" style="grid-template-columns: 1fr 1fr;">
+      <button class="toggle-btn available" data-clinic-state="open" aria-pressed="false">Open</button>
+      <button class="toggle-btn full" data-clinic-state="closed" aria-pressed="false">Closed</button>
+    </div>
+    <div id="clinic-reason-row" hidden>
+      <input type="text" id="clinic-reason-input" placeholder="Reason shown to patients (optional)"
+             style="width:100%; min-height:44px; padding:8px 12px; border-radius:10px; border:1.5px solid var(--border); font-size:14px; margin-top:4px;">
+    </div>
+    <p class="admin-meta" id="clinic-hours-meta" style="margin-top:10px;"></p>
+  </div>
+
+  <h2 style="font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-muted); margin: 20px 0 10px;">
+    Doctors
+  </h2>
+
+  <div id="doctor-admin-list"></div>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var els = {
+    liveIndicator: document.getElementById("live-indicator"),
+    liveIndicatorText: document.getElementById("live-indicator-text"),
+    clinicToggleGroup: document.getElementById("clinic-toggle-group"),
+    clinicReasonRow: document.getElementById("clinic-reason-row"),
+    clinicReasonInput: document.getElementById("clinic-reason-input"),
+    clinicHoursMeta: document.getElementById("clinic-hours-meta"),
+    doctorAdminList: document.getElementById("doctor-admin-list"),
+    toast: document.getElementById("toast"),
+  };
+
+  var STATUSES = ["available", "delayed", "full", "paused"];
+  var STATUS_LABELS = { available: "Available", delayed: "Delayed", full: "Full", paused: "Paused" };
+  var currentClinicOverride = "none";
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("visible");
+    setTimeout(function () { els.toast.classList.remove("visible"); }, 2600);
+  }
+
+  function authedFetch(url, options) {
+    // Browser already attaches the HTTP Basic credentials it collected
+    // when loading /admin — same-origin requests reuse that auth.
+    options = options || {};
+    options.headers = options.headers || {};
+    options.headers["Content-Type"] = "application/json";
+    return fetch(url, options).then(function (r) {
+      if (r.status === 401) {
+        showToast("Session expired — reload the page to sign in again.");
+        throw new Error("unauthorized");
+      }
+      return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Render
+  // ------------------------------------------------------------------
+
+  function renderClinic(clinic) {
+    currentClinicOverride = clinic.status === "closed" && clinic.reason === "manual" ? "force_closed" : "none";
+    var buttons = els.clinicToggleGroup.querySelectorAll("[data-clinic-state]");
+    buttons.forEach(function (btn) {
+      var isPressed = btn.dataset.clinicState === clinic.status;
+      btn.setAttribute("aria-pressed", isPressed ? "true" : "false");
+    });
+    els.clinicReasonRow.hidden = clinic.status !== "closed" || clinic.reason !== "manual";
+    els.clinicHoursMeta.textContent =
+      "Scheduled hours: " + clinic.open_time + " – " + clinic.close_time +
+      (clinic.status === "closed" && clinic.reason === "outside_hours" ? " (currently outside hours)" : "");
+  }
+
+  function doctorAdminCard(doctor) {
+    var card = document.createElement("div");
+    card.className = "admin-card";
+
+    var head = document.createElement("div");
+    head.className = "admin-card-head";
+    var name = document.createElement("h3");
+    name.style.fontSize = "15px";
+    name.textContent = doctor.name;
+    head.appendChild(name);
+    card.appendChild(head);
+
+    var meta = document.createElement("p");
+    meta.className = "admin-meta";
+    meta.textContent = doctor.waiting_count + " waiting · " + doctor.slots_remaining + " of " +
+      doctor.daily_capacity + " slots left today";
+    card.appendChild(meta);
+
+    var group = document.createElement("div");
+    group.className = "status-toggle-group";
+    STATUSES.forEach(function (status) {
+      var btn = document.createElement("button");
+      btn.className = "toggle-btn " + status;
+      btn.textContent = STATUS_LABELS[status];
+      btn.setAttribute("aria-pressed", doctor.status === status ? "true" : "false");
+      btn.addEventListener("click", function () {
+        setDoctorStatus(doctor.id, status);
+      });
+      group.appendChild(btn);
+    });
+    card.appendChild(group);
+
+    var actions = document.createElement("div");
+    actions.className = "admin-actions";
+    var nextBtn = document.createElement("button");
+    nextBtn.className = "btn btn-ghost";
+    nextBtn.textContent = "Call next patient";
+    nextBtn.disabled = doctor.waiting_count === 0;
+    nextBtn.addEventListener("click", function () {
+      completeNext(doctor.id, nextBtn);
+    });
+    actions.appendChild(nextBtn);
+    card.appendChild(actions);
+
+    return card;
+  }
+
+  function render(state) {
+    renderClinic(state.clinic);
+    els.doctorAdminList.innerHTML = "";
+    state.doctors.forEach(function (doctor) {
+      els.doctorAdminList.appendChild(doctorAdminCard(doctor));
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Actions
+  // ------------------------------------------------------------------
+
+  function setDoctorStatus(doctorId, status) {
+    authedFetch("/admin/api/doctors/" + doctorId + "/status", {
+      method: "PUT",
+      body: JSON.stringify({ status: status }),
+    })
+      .then(function (result) {
+        if (!result.ok) showToast(result.data.detail || "Could not update status.");
+        else showToast("Status updated.");
+      })
+      .catch(function () {});
+  }
+
+  function completeNext(doctorId, btn) {
+    btn.disabled = true;
+    authedFetch("/admin/api/doctors/" + doctorId + "/complete-next", { method: "POST" })
+      .then(function (result) {
+        if (!result.ok) showToast(result.data.detail || "No patients waiting.");
+        else showToast("Called token #" + result.data.completed_slot_number + ".");
+      })
+      .catch(function () {})
+      .then(function () { btn.disabled = false; });
+  }
+
+  els.clinicToggleGroup.addEventListener("click", function (evt) {
+    var btn = evt.target.closest("[data-clinic-state]");
+    if (!btn) return;
+    var target = btn.dataset.clinicState;
+    var override = target === "closed" ? "force_closed" : "none";
+    var reason = override === "force_closed" ? els.clinicReasonInput.value.trim() || null : null;
+
+    authedFetch("/admin/api/clinic", {
+      method: "PUT",
+      body: JSON.stringify({ override: override, override_reason: reason }),
+    })
+      .then(function (result) {
+        if (!result.ok) showToast(result.data.detail || "Could not update clinic status.");
+        else showToast(target === "closed" ? "Clinic marked closed." : "Clinic reopened.");
+      })
+      .catch(function () {});
+  });
+
+  // ------------------------------------------------------------------
+  // Live sync — same public SSE stream the patient UI uses
+  // ------------------------------------------------------------------
+
+  function setLiveIndicator(mode) {
+    els.liveIndicator.className = "live-dot" + (mode === "offline" ? " is-offline" : mode === "connecting" ? " is-connecting" : "");
+    els.liveIndicatorText.textContent = mode === "open" ? "Live" : mode === "connecting" ? "Connecting…" : "Reconnecting…";
+  }
+
+  var es = new EventSource("/sse/stream");
+  es.onopen = function () { setLiveIndicator("open"); };
+  es.onerror = function () { setLiveIndicator("offline"); };
+  es.onmessage = function (evt) {
+    setLiveIndicator("open");
+    try { render(JSON.parse(evt.data)); } catch (e) {}
+  };
+})();
+</script>
+
+</body>
+</html>

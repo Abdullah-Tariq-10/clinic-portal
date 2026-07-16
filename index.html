@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B4B43">
+<title>Clinic Queue — Live Wait Times</title>
+<meta name="description" content="Check live doctor availability and book a queue token in seconds.">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <span class="eyebrow">Community Clinic</span>
+    <h1>Today's Queue</h1>
+  </div>
+  <span class="live-dot is-connecting" id="live-indicator" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="live-indicator-text">Connecting…</span>
+  </span>
+</header>
+
+<main>
+
+  <!-- Clinic closed banner — hidden unless clinic.status === 'closed' -->
+  <section id="closed-banner" class="closed-banner" hidden>
+    <h2 id="closed-title">Clinic is closed</h2>
+    <p id="closed-message"></p>
+  </section>
+
+  <!-- Booking confirmation — replaces the doctor list view when a booking succeeds -->
+  <section id="ticket-view" hidden aria-live="polite">
+    <div class="ticket-stub">
+      <span class="ticket-eyebrow">Your queue token</span>
+      <div class="ticket-number" id="ticket-number">—</div>
+      <p id="ticket-doctor"></p>
+      <hr class="ticket-divider">
+      <p id="ticket-wait"></p>
+      <p style="font-size:13px;">Save this page or the link below — you'll need it to check status or cancel.</p>
+      <a class="btn btn-ghost" id="ticket-cancel-link" href="#" style="width:100%; margin-top:8px;">Cancel this slot</a>
+    </div>
+    <button class="btn btn-primary" id="back-to-queue" style="margin-top:16px;">Back to queue</button>
+  </section>
+
+  <!-- Main doctor list view -->
+  <section id="queue-view">
+
+    <!-- Loading skeleton — shown until the first SSE payload arrives -->
+    <div id="loading-state">
+      <div class="skeleton-card">
+        <div class="skeleton-bar w-60"></div>
+        <div class="skeleton-bar w-30"></div>
+      </div>
+      <div class="skeleton-card">
+        <div class="skeleton-bar w-60"></div>
+        <div class="skeleton-bar w-30"></div>
+      </div>
+    </div>
+
+    <!-- Connection lost after having had data -->
+    <div id="error-state" class="error-state" hidden>
+      <h2>Connection lost</h2>
+      <p>We're having trouble reaching the clinic server. Showing the last known status.</p>
+      <button class="btn btn-ghost" id="retry-btn">Retry now</button>
+    </div>
+
+    <!-- Genuinely no active doctors today -->
+    <div id="empty-state" class="empty-state" hidden>
+      <h2>No doctors listed right now</h2>
+      <p>Please check back shortly, or ask reception for today's schedule.</p>
+    </div>
+
+    <div class="doctor-list" id="doctor-list" hidden></div>
+
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

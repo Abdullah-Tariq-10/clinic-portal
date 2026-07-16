@@ -1,0 +1,60 @@
+# ==============================================================================
+# Community Clinic Triage Portal — docker-compose.yml
+#
+# Usage:
+#   docker compose up -d --build
+#
+# On first run, Postgres automatically executes schema.sql (mounted into
+# /docker-entrypoint-initdb.d/) to create the schema and seed two demo
+# doctors — no manual migration step needed.
+#
+# Override any of the defaults below by creating a .env file next to this
+# one, e.g.:
+#   ADMIN_PASSWORD=a-real-password
+#   CLINIC_TZ=Asia/Karachi
+# ==============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-clinic}
+      POSTGRES_USER: ${POSTGRES_USER:-clinic_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme-db-password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clinic_app} -d ${POSTGRES_DB:-clinic}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No published port needed — only the app container talks to Postgres,
+    # over the internal compose network. Keeping it unpublished reduces
+    # the VM's exposed attack surface.
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clinic_app}:${POSTGRES_PASSWORD:-changeme-db-password}@db:5432/${POSTGRES_DB:-clinic}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-staff}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-changeme}
+      CLINIC_TZ: ${CLINIC_TZ:-Asia/Karachi}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-changeme-verify-token}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    # Guardrails appropriate for a modest ARM VM (e.g. Oracle Ampere A1
+    # free tier). Raise or remove these if you provision a larger shape.
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+volumes:
+  pgdata:

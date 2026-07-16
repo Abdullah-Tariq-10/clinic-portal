@@ -1,0 +1,447 @@
+/* ==========================================================================
+   Community Clinic Triage Portal — style.css
+   Shared by index.html, admin.html, and the /cancel confirmation page.
+
+   Design intent: a physical clinic queue ticket, not a generic health-app
+   template. Deep teal for trust/structure, marigold for the one action
+   that matters (book / confirm), a torn-edge "ticket stub" as the one
+   signature element. System fonts only — no CDN, keeps payload tiny and
+   satisfies "zero external dependencies" on 3G.
+   ========================================================================== */
+
+:root {
+  --paper:      #F2F5F1;
+  --surface:    #FFFFFF;
+  --ink:        #142420;
+  --ink-muted:  #566059;
+  --border:     #DCE3DD;
+  --teal:       #1B4B43;
+  --teal-dark:  #0E322C;
+  --amber:      #E8A33D;
+  --amber-dark: #C4841F;
+  --ok:         #2F9E58;
+  --warn:       #D98A2B;
+  --stop:       #C1443B;
+  --neutral:    #6B7280;
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 14px;
+  --shadow: 0 2px 10px rgba(14, 50, 44, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.45;
+  min-width: 320px;
+}
+
+img, svg { display: block; max-width: 100%; }
+
+a { color: inherit; }
+
+h1, h2, h3 { margin: 0 0 4px; font-weight: 800; letter-spacing: -0.01em; }
+
+p { margin: 0 0 8px; color: var(--ink-muted); }
+
+button, input, select { font-family: inherit; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------- */
+/* App shell                                                              */
+/* ---------------------------------------------------------------------- */
+
+.topbar {
+  background: var(--teal);
+  color: #fff;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topbar h1 {
+  font-size: 18px;
+  color: #fff;
+}
+
+.topbar .eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 2px;
+}
+
+.live-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.live-dot .dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #6BD98A;
+}
+
+.live-dot.is-offline .dot { background: var(--stop); }
+.live-dot.is-connecting .dot { background: var(--warn); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot:not(.is-offline):not(.is-connecting) .dot {
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Clinic closed banner                                                   */
+/* ---------------------------------------------------------------------- */
+
+.closed-banner {
+  background: var(--teal-dark);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 18px 16px;
+  margin-bottom: 16px;
+}
+
+.closed-banner h2 { color: #fff; font-size: 17px; }
+.closed-banner p { color: rgba(255, 255, 255, 0.78); margin: 0; }
+
+/* ---------------------------------------------------------------------- */
+/* Doctor cards                                                           */
+/* ---------------------------------------------------------------------- */
+
+.doctor-list { display: flex; flex-direction: column; gap: 12px; }
+
+.doctor-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.doctor-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.doctor-name { font-size: 16px; font-weight: 700; }
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.status-badge.available { background: var(--ok); }
+.status-badge.delayed   { background: var(--warn); }
+.status-badge.full      { background: var(--stop); }
+.status-badge.paused    { background: var(--neutral); }
+
+.wait-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.wait-number {
+  font-size: 30px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--teal);
+}
+
+.wait-label { font-size: 13px; color: var(--ink-muted); }
+
+.wait-row.no-wait .wait-number { color: var(--ok); }
+
+/* ---------------------------------------------------------------------- */
+/* Buttons — 44x44 minimum touch target throughout                        */
+/* ---------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: none;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.06s ease, opacity 0.15s ease;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-primary { background: var(--amber); color: var(--teal-dark); width: 100%; }
+.btn-primary:hover { background: var(--amber-dark); }
+.btn-primary:disabled {
+  background: #E5E1D8; color: #9A9A90; cursor: not-allowed; transform: none;
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Loading / empty / error states                                        */
+/* ---------------------------------------------------------------------- */
+
+.skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.skeleton-bar {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #EAEDE8 25%, #F5F7F3 37%, #EAEDE8 63%);
+  background-size: 400% 100%;
+  margin-bottom: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar { animation: shimmer 1.4s ease infinite; }
+}
+
+@keyframes shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+.skeleton-bar.w-60 { width: 60%; }
+.skeleton-bar.w-30 { height: 26px; width: 30%; }
+
+.empty-state, .error-state {
+  text-align: center;
+  padding: 32px 16px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border);
+}
+
+.error-state {
+  border-color: var(--stop);
+  background: #FBEBEA;
+}
+
+.error-state p { color: var(--stop); }
+
+/* ---------------------------------------------------------------------- */
+/* Ticket stub — the confirmation card (signature element)                */
+/* ---------------------------------------------------------------------- */
+
+.ticket-stub {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.ticket-stub::before,
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  width: 20px; height: 20px;
+  background: var(--paper);
+  border-radius: 50%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ticket-stub::before { left: -10px; }
+.ticket-stub::after { right: -10px; }
+
+.ticket-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.ticket-number {
+  font-size: 64px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--teal);
+  line-height: 1;
+  margin: 8px 0;
+}
+
+.ticket-divider {
+  border: none;
+  border-top: 2px dashed var(--border);
+  margin: 16px 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Confirmation / cancel page                                             */
+/* ---------------------------------------------------------------------- */
+
+.confirm-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--paper);
+}
+
+.confirm-card {
+  max-width: 420px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 22px;
+  box-shadow: var(--shadow);
+}
+
+.confirm-card .btn { margin-top: 12px; width: 100%; }
+
+/* ---------------------------------------------------------------------- */
+/* Admin dashboard                                                        */
+/* ---------------------------------------------------------------------- */
+
+.admin-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+
+.admin-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.status-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.toggle-btn {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--ink-muted);
+}
+
+.toggle-btn[aria-pressed="true"] {
+  border-color: transparent;
+  color: #fff;
+}
+
+.toggle-btn.available[aria-pressed="true"] { background: var(--ok); }
+.toggle-btn.delayed[aria-pressed="true"]   { background: var(--warn); }
+.toggle-btn.full[aria-pressed="true"]      { background: var(--stop); }
+.toggle-btn.paused[aria-pressed="true"]    { background: var(--neutral); }
+
+.admin-meta {
+  font-size: 13px;
+  color: var(--ink-muted);
+  margin-bottom: 10px;
+}
+
+.admin-actions { display: flex; gap: 8px; }
+.admin-actions .btn { flex: 1; }
+
+.login-hint {
+  max-width: 420px;
+  margin: 60px auto;
+  text-align: center;
+  padding: 0 16px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  background: var(--teal-dark);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 40;
+}
+
+.toast.visible { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+
+@media (max-width: 360px) {
+  .ticket-number { font-size: 52px; }
+  .wait-number { font-size: 26px; }
+}
