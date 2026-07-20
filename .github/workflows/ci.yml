@@ -1,0 +1,52 @@
+name: Build and Test Clinic Portal
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Build and start containers
+        run: docker compose up -d --build
+
+      - name: Wait for app to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s -f http://localhost:8000/healthz; then
+              echo "App is healthy"
+              exit 0
+            fi
+            echo "Waiting for app... ($i)"
+            sleep 2
+          done
+          echo "App never became healthy"
+          docker compose logs
+          exit 1
+
+      - name: Install test dependencies
+        run: pip install httpx
+
+      - name: Force clinic open for testing
+        run: |
+          curl -X PUT -u staff:changeme http://localhost:8000/admin/api/clinic \
+            -H "Content-Type: application/json" \
+            -d '{"override":"force_open"}'
+
+      - name: Run concurrency safety test
+        run: python3 test_concurrency.py --doctor-id 1 --capacity 25 --concurrency 50
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
